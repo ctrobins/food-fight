@@ -309,6 +309,15 @@ app.post('/api/save', requireUser, async (req, res) => {
   }
 });
 
+app.post('/api/rooms/:roomID/members', requireUser, async (req, res) => {
+  try {
+    const member = await dbHelpers.addRoomMember(req.params.roomID, req.body.email, req.user.id);
+    res.json(member);
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
 app.get('/api/rooms/:roomID', async (req, res) => {
   const { roomID } = req.params;
   try {
@@ -495,6 +504,15 @@ migrate(db.models.sequelize).then(() => {
       }
       console.log('Received veto!', data);
       io.to(roomID).emit('veto', roomID);
+    });
+
+    newSocket.on('members', (data) => {
+      const { roomID } = data || {};
+      if (!isValidRoomId(roomID) || !socketIsInRoom(newSocket, roomID)) {
+        console.log('Ignored members: socket not in room', roomID);
+        return;
+      }
+      io.to(roomID).emit('members', roomID);
     });
   });
 }).catch((err) => {

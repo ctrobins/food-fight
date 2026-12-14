@@ -2,6 +2,7 @@ import React from 'react';
 import io from 'socket.io-client';
 import RestaurantList from './RestaurantList.jsx';
 import CurrentSelection from './CurrentSelection.jsx';
+import SearchUsersPanel from './createRoomContainer/SearchInvite/SearchUsersPanel.jsx';
 import api from '../api';
 
 const toChatMessage = (entry) => {
@@ -33,6 +34,7 @@ class Room extends React.Component {
       roomName: '',
       hasVoted: false,
       voteError: '',
+      memberError: '',
     };
     this.roomID = this.props.match.params.roomID;
 
@@ -40,6 +42,7 @@ class Room extends React.Component {
     this.sendMessage = this.sendMessage.bind(this);
     this.voteApprove = this.voteApprove.bind(this);
     this.voteVeto = this.voteVeto.bind(this);
+    this.addFighter = this.addFighter.bind(this);
 
     this.socket = io();
     this.socket.emit('join', this.roomID);
@@ -88,6 +91,12 @@ class Room extends React.Component {
       }
     });
 
+    this.socket.on('members', (roomID) => {
+      if (roomID === this.roomID) {
+        this.getRoomInfo();
+      }
+    });
+
     this.socket.on('join', (roomID) => {
       if (roomID === this.roomID) {
         if (this.state.currentSelection) {
@@ -124,6 +133,32 @@ class Room extends React.Component {
         messages: (res.data || []).map(toChatMessage).filter(Boolean),
       });
     });
+  }
+
+  addFighter(email) {
+    if (this.state.members.some((member) => member.email === email)) {
+      return;
+    }
+    this.setState((state) => ({
+      members: [...state.members, { email }],
+      memberError: '',
+    }));
+    api.post(`/api/rooms/${this.roomID}/members`, { email })
+      .then(() => {
+        api.post('/api/roomEmail', {
+          email,
+          roomInfo: { uniqueid: this.roomID },
+        });
+        this.getRoomInfo();
+        this.socket.emit('members', { roomID: this.roomID });
+      })
+      .catch((err) => {
+        const data = err.response && err.response.data;
+        this.setState((state) => ({
+          members: state.members.filter((member) => member.email !== email),
+          memberError: (data && data.error) || 'Could not add that fighter.',
+        }));
+      });
   }
 
   getRoomInfo() {
@@ -361,6 +396,15 @@ class Room extends React.Component {
             </div>
           </div>
         </section>
+        <div className="room-fighters">
+          {this.state.memberError ? (
+            <p className="fighter-status is-danger room-fighter-error">{this.state.memberError}</p>
+          ) : null}
+          <SearchUsersPanel
+            combatants={this.state.members.map((user) => user.email)}
+            addCombatant={this.addFighter}
+          />
+        </div>
         <div className="columns room-layout">
             <div className="column is-6">
                 <article className="notification">

@@ -53,10 +53,6 @@ const saveRoomAndMembers = async (roomName, zip, members, ownerId) => {
   if (!emails.some((email) => email.toLowerCase() === owner.email.toLowerCase())) {
     emails.push(owner.email);
   }
-  const invitedOthers = emails.filter((email) => email.toLowerCase() !== owner.email.toLowerCase());
-  if (!invitedOthers.length) {
-    throw httpError(400, 'The zip must be valid and you must invite combatants.');
-  }
 
   const users = await Promise.all(emails.map((email) => db.models.User.findOne({ where: { email } })));
   const missing = emails.filter((email, index) => !users[index]);
@@ -129,6 +125,32 @@ const getMessages = async (roomID) => db.models.Message.findAll({
   }],
   raw: true,
 });
+
+const addRoomMember = async (roomID, email, requesterId) => {
+  if (!requesterId) {
+    throw httpError(401, 'Log in to add a fighter');
+  }
+  const normalized = String(email || '').trim();
+  if (!normalized) {
+    throw httpError(400, 'An email is required');
+  }
+  const room = await db.models.Room.findOne({ where: { uniqueid: roomID } });
+  if (!room) {
+    throw httpError(404, 'Room not found');
+  }
+  const requester = await db.models.User.findByPk(requesterId);
+  if (!requester || !(await room.hasUser(requester))) {
+    throw httpError(403, 'Only fighters in this room can add someone');
+  }
+  const user = await db.models.User.findOne({ where: { email: normalized } });
+  if (!user) {
+    throw httpError(400, 'That person does not have an account yet');
+  }
+  if (!(await room.hasUser(user))) {
+    await room.addUser(user);
+  }
+  return { email: user.email };
+};
 
 const getRoomMembers = async (roomID) => db.models.User.findAll({
   attributes: ['email', 'zipcode'],
@@ -265,6 +287,7 @@ const getScoreboard = async (roomID, userId) => {
 module.exports = {
   saveMember,
   saveRoomAndMembers,
+  addRoomMember,
   getRoomMembers,
   saveRestaurant,
   updateVotes,

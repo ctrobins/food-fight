@@ -38,19 +38,9 @@ class CreateRoom extends React.Component {
     };
   }
 
-  hasInvitedCombatant() {
-    const self = String(this.props.loggedInUser || '').trim().toLowerCase();
-    return (this.props.combatants || []).some((email) => {
-      const value = String(email || '').trim().toLowerCase();
-      return value && value !== self;
-    });
-  }
-
   createRoom() {
     const roomName = this.state.roomName.trim();
-    if (this.props.loggedIn === false ||
-      !this.state.zipValid ||
-      !this.hasInvitedCombatant()) {
+    if (this.props.loggedIn === false || !this.state.zipValid) {
       this.setState({
         error: true,
         serverError: '',
@@ -164,7 +154,7 @@ class CreateRoom extends React.Component {
           <section className="section login-error" style={{ color: 'white' }}>
             <div className="container">
               <h2 className="subtitle">
-                {this.state.serverError || 'The zip must be valid and you must invite combatants.'}
+                {this.state.serverError || 'Enter a valid 5-digit zip code.'}
               </h2>
             </div>
           </section>
